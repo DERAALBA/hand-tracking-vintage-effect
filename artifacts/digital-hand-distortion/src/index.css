@@ -1,0 +1,109 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Space+Grotesk:wght@300;400;500;600&display=swap');
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@plugin "@tailwindcss/typography";
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-card-border: hsl(var(--card-border));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --font-sans: var(--app-font-sans);
+  --font-mono: var(--app-font-mono);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root, .dark {
+  --background: 222 46% 4%;
+  --foreground: 193 35% 89%;
+  --border: 205 54% 18%;
+  --card: 222 40% 7%;
+  --card-foreground: 193 35% 89%;
+  --card-border: 205 54% 18%;
+  --primary: 187 82% 62%;
+  --primary-foreground: 222 46% 4%;
+  --secondary: 215 55% 12%;
+  --secondary-foreground: 193 35% 89%;
+  --muted: 215 32% 14%;
+  --muted-foreground: 205 23% 57%;
+  --accent: 342 62% 62%;
+  --accent-foreground: 222 46% 4%;
+  --destructive: 342 62% 62%;
+  --destructive-foreground: 222 46% 4%;
+  --input: 205 54% 18%;
+  --ring: 187 82% 62%;
+  --app-font-sans: 'Space Grotesk', sans-serif;
+  --app-font-mono: 'DM Mono', monospace;
+  --radius: .5rem;
+  --elevate-1: rgba(114, 219, 237, .05);
+  --elevate-2: rgba(114, 219, 237, .1);
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply font-sans antialiased bg-background text-foreground; }
+}
+
+html, body, #root { min-height: 100%; width: 100%; overflow: hidden; }
+body { background: #070b12; color: #d7e4e8; }
+button { font-family: var(--app-font-mono); }
+
+.start-shell {
+  min-height: 100dvh; position: relative; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 46%, rgba(16, 66, 83, .24), transparent 30%), linear-gradient(135deg, #060a11 0%, #08111c 58%, #05080e 100%);
+}
+.start-shell::before {
+  content: ''; position: absolute; inset: 0; opacity: .22; pointer-events: none;
+  background-image: linear-gradient(rgba(95, 212, 232, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(95, 212, 232, .08) 1px, transparent 1px);
+  background-size: 76px 76px; mask-image: radial-gradient(ellipse at center, black, transparent 70%);
+}
+.start-shell::after {
+  content: ''; position: absolute; width: 56vw; height: 56vw; max-width: 760px; max-height: 760px;
+  border: 1px solid rgba(92, 220, 239, .12); border-radius: 50%; box-shadow: 0 0 80px rgba(37, 185, 212, .08), inset 0 0 80px rgba(37, 185, 212, .04);
+  pointer-events: none; animation: breathe 7s ease-in-out infinite;
+}
+.start-content { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3rem; padding: 2rem; animation: rise-in 900ms cubic-bezier(.22, .8, .24, 1) both; }
+.start-title {
+  margin: 0; color: #d8eef0; font-family: var(--app-font-mono); font-size: clamp(2rem, 7vw, 7rem); font-weight: 300;
+  letter-spacing: .18em; line-height: .95; text-align: center; text-indent: .18em; text-shadow: 0 0 38px rgba(87, 211, 235, .16);
+}
+.start-button {
+  position: relative; min-width: 196px; padding: 1rem 1.35rem; border: 1px solid rgba(110, 221, 235, .55);
+  background: rgba(8, 23, 34, .55); color: #a7edf1; cursor: pointer; font-size: .72rem; letter-spacing: .2em;
+  transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.start-button::before, .start-button::after { content: ''; position: absolute; width: 8px; height: 8px; border-color: #f06c83; border-style: solid; transition: width 180ms ease, height 180ms ease; }
+.start-button::before { left: -1px; top: -1px; border-width: 1px 0 0 1px; }
+.start-button::after { right: -1px; bottom: -1px; border-width: 0 1px 1px 0; }
+.start-button:hover { background: rgba(24, 83, 101, .34); border-color: #8eeaf0; transform: translateY(-2px); }
+.start-button:hover::before, .start-button:hover::after { width: 15px; height: 15px; }
+.start-button:active { transform: translateY(0); }
+.start-button:disabled { cursor: wait; opacity: .58; }
+.start-error {
+  position: absolute; bottom: 2rem; max-width: min(90vw, 460px); color: #e98698; font-family: var(--app-font-mono);
+  font-size: .64rem; letter-spacing: .08em; line-height: 1.7; text-align: center; animation: rise-in 300ms ease both;
+}
+.camera-stage { position: fixed; inset: 0; overflow: hidden; background: #05080d; }
+.camera-stage video, .camera-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera-stage video { transform: scaleX(-1); }
+.camera-stage canvas { pointer-events: none; }
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes breathe { 0%, 100% { transform: scale(.96); opacity: .7; } 50% { transform: scale(1.03); opacity: 1; } }

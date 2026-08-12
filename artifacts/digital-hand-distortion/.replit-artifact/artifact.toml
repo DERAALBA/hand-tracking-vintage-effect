@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Digital Hand Distortion"
+description = "An immersive real-time webcam art experience where two-hand fingertip gestures create a live, shader-distorted window over the camera feed."
+version = "1.0.0"
+id = "artifacts/digital-hand-distortion"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22531
+
+[services.development]
+run = "pnpm --filter @workspace/digital-hand-distortion run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/digital-hand-distortion", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/digital-hand-distortion/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22531"
+BASE_PATH = "/"

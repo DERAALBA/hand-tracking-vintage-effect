@@ -1,0 +1,922 @@
+Build a complete web application from scratch called:
+
+"Digital Hand Distortion"
+
+IMPORTANT:
+Do not reuse any previous implementation.
+Create the project architecture cleanly from the beginning.
+
+The application is a REAL-TIME WEBCAM HAND-TRACKING DIGITAL DISTORTION EXPERIENCE.
+
+The main interaction is:
+
+WEBCAM
++
+TWO-HAND TRACKING
++
+4 FINGERTIP CONTROL POINTS
++
+DYNAMIC QUADRILATERAL
++
+LIVE CAMERA DISTORTION INSIDE THE QUADRILATERAL
++
+DOUBLE-TAP TO CHANGE EFFECT.
+
+========================================================
+TECH STACK
+========================================================
+
+Use:
+
+- React
+- TypeScript
+- Vite
+- MediaPipe Hands
+- WebGL for the distortion renderer if possible
+- Canvas as fallback
+- requestAnimationFrame
+- browser getUserMedia API
+
+Make the project fully runnable inside Replit.
+
+The application must work from the Replit preview.
+
+Do not require a backend server for the actual camera effect.
+
+========================================================
+MAIN EXPERIENCE
+========================================================
+
+When the application opens, show a minimal dark landing screen.
+
+Show only:
+
+DIGITAL DISTORTION
+
+and a button:
+
+START CAMERA
+
+After the user clicks START CAMERA:
+
+request webcam permission.
+
+Once the camera starts:
+
+REMOVE ALL UI.
+
+The entire viewport becomes the webcam.
+
+No dashboard.
+
+No cards.
+
+No technical information.
+
+No FPS counter.
+
+No hand tracking text.
+
+No effect name.
+
+No debug information.
+
+The final experience must feel like an experimental digital-art camera.
+
+========================================================
+WEBCAM
+========================================================
+
+Use:
+
+navigator.mediaDevices.getUserMedia({
+    video: {
+        facingMode: "user"
+    },
+    audio: false
+});
+
+The video must:
+
+- autoplay
+- playsInline
+- muted
+
+The webcam should fill the entire viewport.
+
+Use selfie-style horizontal mirroring.
+
+Make sure MediaPipe coordinates are correctly transformed to match the mirrored camera.
+
+========================================================
+HAND TRACKING
+========================================================
+
+Use MediaPipe Hands.
+
+Maximum:
+
+2 hands.
+
+Use:
+
+maxNumHands: 2
+
+Use these landmarks:
+
+THUMB_TIP = 4
+INDEX_FINGER_TIP = 8
+
+For each hand.
+
+We need:
+
+LEFT THUMB TIP
+LEFT INDEX TIP
+RIGHT INDEX TIP
+RIGHT THUMB TIP.
+
+Do NOT use face tracking.
+
+Do NOT use face mesh.
+
+Do NOT use facial landmarks.
+
+========================================================
+FOUR CONTROL POINTS
+========================================================
+
+Create:
+
+P1 = LEFT THUMB TIP
+
+P2 = LEFT INDEX TIP
+
+P3 = RIGHT INDEX TIP
+
+P4 = RIGHT THUMB TIP
+
+Connect:
+
+P1 → P2 → P3 → P4 → P1
+
+This creates the effect area.
+
+This must be a QUADRILATERAL.
+
+Do NOT use a fixed rectangle.
+
+Do NOT use CSS width/height.
+
+Do NOT use a static overlay.
+
+The shape must be completely controlled by the four fingertips.
+
+========================================================
+SMOOTH HAND TRACKING
+========================================================
+
+The four points must follow the fingers smoothly.
+
+Use interpolation / lerp.
+
+Example:
+
+smoothX += (targetX - smoothX) * 0.3;
+smoothY += (targetY - smoothY) * 0.3;
+
+Tune the value for a balance between:
+
+smoothness
+and
+low latency.
+
+Avoid:
+
+- jitter
+- snapping
+- jumping
+- freezing
+- excessive lag.
+
+Use requestAnimationFrame for visual updates.
+
+========================================================
+DYNAMIC FRAME
+========================================================
+
+The quadrilateral must continuously update.
+
+If the user moves the left hand:
+
+P1 and P2 move.
+
+If the user moves the right hand:
+
+P3 and P4 move.
+
+If the hands move apart:
+
+the frame becomes larger.
+
+If the hands move closer:
+
+the frame becomes smaller.
+
+If the hands rotate:
+
+the frame rotates.
+
+If one finger moves:
+
+only the corresponding corner moves.
+
+The frame must never be fixed.
+
+========================================================
+VISUAL FRAME
+========================================================
+
+The frame itself should be extremely subtle.
+
+Use:
+
+thin transparent line
++
+very subtle cyan/blue glow
++
+optional subtle RGB edge.
+
+Do NOT create a thick box.
+
+Do NOT make it look like a UI element.
+
+The visual effect inside the frame is much more important than the border.
+
+========================================================
+MOST IMPORTANT FEATURE
+========================================================
+
+The camera OUTSIDE the quadrilateral must remain NORMAL.
+
+The camera INSIDE the quadrilateral must become DISTORTED.
+
+Example:
+
+NORMAL CAMERA
+       ↓
+
+       P1────────P4
+       │          │
+       │ DISTORT  │
+       │ CAMERA   │
+       │          │
+       P2────────P3
+
+       ↓
+
+NORMAL CAMERA
+
+The distortion must only exist inside:
+
+P1 → P2 → P3 → P4.
+
+========================================================
+WEBGL DISTORTION
+========================================================
+
+Prefer WebGL for the distortion effect.
+
+Render the webcam as a texture.
+
+Create a second rendering layer for the distorted camera.
+
+Use a polygon mask / stencil / alpha mask so that the distortion is visible ONLY inside the quadrilateral.
+
+Outside the polygon:
+
+camera remains untouched.
+
+Inside the polygon:
+
+apply the distortion shader.
+
+========================================================
+DISTORTION SHADER
+========================================================
+
+Create a dynamic digital distortion shader.
+
+Use:
+
+- UV displacement
+- animated noise
+- sine waves
+- chromatic aberration
+- RGB separation
+- subtle radial distortion
+- horizontal displacement
+- vertical displacement
+- digital tearing
+- subtle noise.
+
+The distortion should affect the actual camera pixels.
+
+Do NOT simply place a colored transparent rectangle over the camera.
+
+========================================================
+RGB EFFECT
+========================================================
+
+Create RGB channel separation.
+
+Red channel:
+
+slightly offset.
+
+Blue channel:
+
+slightly offset in the opposite direction.
+
+Green:
+
+closer to original.
+
+The separation must be subtle and dynamic.
+
+The image should still be recognizable.
+
+========================================================
+LIQUID GLASS EFFECT
+========================================================
+
+Create a liquid/glass style distortion.
+
+The camera image should look like it is being viewed through:
+
+distorted glass
++
+liquid digital lens.
+
+Use animated noise displacement.
+
+The distortion should move continuously.
+
+Do not make it too aggressive.
+
+========================================================
+DIGITAL GLITCH
+========================================================
+
+Add subtle intermittent glitch.
+
+Possible effects:
+
+- horizontal tearing
+- RGB offset
+- short displacement
+- pixel shifting
+- digital noise.
+
+The glitch should not happen constantly.
+
+Avoid a cheap-looking heavy glitch filter.
+
+Make it elegant and futuristic.
+
+========================================================
+MULTIPLE EFFECT PRESETS
+========================================================
+
+Create at least 10 effects.
+
+1. RGB SPLIT
+2. LIQUID GLASS
+3. CHROMATIC ABERRATION
+4. DIGITAL GLITCH
+5. VHS DISTORTION
+6. WAVE DISTORTION
+7. PIXEL DISPLACEMENT
+8. RGB LIQUID
+9. HEAVY CHROMATIC
+10. DIGITAL LENS MIX
+
+Each effect must actually change the distortion behavior.
+
+Do not merely change colors.
+
+========================================================
+DOUBLE TAP
+========================================================
+
+The user changes effects using:
+
+DOUBLE TAP WITH INDEX FINGER.
+
+No button.
+
+No keyboard.
+
+No mouse.
+
+Detect two quick tapping motions from the index fingertip.
+
+Use:
+
+- velocity
+- distance
+- direction change
+- timing.
+
+Double tap window:
+
+150–450ms.
+
+After detecting a double tap:
+
+change to the next effect.
+
+Add cooldown:
+
+500–800ms.
+
+This prevents one gesture from skipping multiple effects.
+
+========================================================
+EFFECT SEQUENCE
+========================================================
+
+Effect order:
+
+1
+→
+2
+→
+3
+→
+4
+→
+5
+→
+6
+→
+7
+→
+8
+→
+9
+→
+10
+→
+1
+
+Every valid double tap advances one effect.
+
+========================================================
+EFFECT TRANSITION
+========================================================
+
+When changing effects:
+
+use a short digital transition.
+
+Duration:
+
+150–300ms.
+
+The transition must remain inside the quadrilateral.
+
+Do not flash the entire screen.
+
+========================================================
+OPEN HAND
+========================================================
+
+When both hands are sufficiently open:
+
+activate the quadrilateral.
+
+Use MediaPipe landmarks to determine whether the fingers are extended.
+
+Do not simply assume:
+
+"landmarks detected = open hand."
+
+========================================================
+CLOSED HAND
+========================================================
+
+When the required hand gesture becomes closed:
+
+the quadrilateral must disappear.
+
+IMPORTANT:
+
+Do NOT freeze the previous frame.
+
+Do NOT keep rendering the previous quadrilateral.
+
+Do NOT leave an empty box.
+
+Use:
+
+fade out 100–200ms.
+
+Then completely stop rendering the effect.
+
+The webcam becomes completely normal.
+
+========================================================
+OPEN HAND AGAIN
+========================================================
+
+When the hands become open again:
+
+the quadrilateral appears smoothly.
+
+Fade in:
+
+150–250ms.
+
+Keep the last selected effect.
+
+Do not reset to effect 1.
+
+========================================================
+NO HAND
+========================================================
+
+If no valid hands are detected:
+
+hide the quadrilateral.
+
+Return to normal camera.
+
+========================================================
+NO FULLSCREEN EFFECT
+========================================================
+
+This rule is CRITICAL.
+
+Never apply distortion to the entire camera.
+
+Never use:
+
+video.style.filter
+
+for the main effect.
+
+Never apply fullscreen RGB distortion.
+
+Never overlay a fullscreen glitch.
+
+The effect must be clipped to the four-point hand-controlled polygon.
+
+========================================================
+NO FACE TRACKING
+========================================================
+
+Do not use face detection.
+
+Do not use face mesh.
+
+The face should simply be part of the webcam texture.
+
+If the face is inside the quadrilateral:
+
+it gets distorted.
+
+If outside:
+
+it stays normal.
+
+========================================================
+VISUAL DESIGN
+========================================================
+
+Style:
+
+minimal
+futuristic
+digital
+immersive
+experimental.
+
+Main visual colors:
+
+black
+transparent
+dark blue
+cyan
+subtle RGB red/blue.
+
+Avoid excessive colors.
+
+Avoid gradients covering the camera.
+
+Avoid large UI.
+
+========================================================
+USER INTERFACE
+========================================================
+
+Before camera:
+
+minimal start screen.
+
+After camera:
+
+NO UI.
+
+Do not display:
+
+FPS
+hand count
+coordinates
+effect name
+tracking status
+camera status
+debug information
+instructions
+landmark numbers.
+
+The camera experience must be clean.
+
+========================================================
+DEBUG MODE
+========================================================
+
+Create:
+
+const DEBUG = false;
+
+When DEBUG is false:
+
+hide all debug information.
+
+When DEBUG is true:
+
+show:
+
+- fingertip points
+- quadrilateral
+- FPS
+- hand landmarks
+- current effect.
+
+This will help development.
+
+========================================================
+RESPONSIVE
+========================================================
+
+Support:
+
+desktop
+laptop
+tablet
+mobile.
+
+Support:
+
+portrait
+landscape.
+
+Correctly handle:
+
+camera aspect ratio
+canvas size
+devicePixelRatio
+mirrored camera
+MediaPipe coordinate conversion.
+
+========================================================
+PERFORMANCE
+========================================================
+
+Target:
+
+30–60 FPS.
+
+Optimize for real-time performance.
+
+Use:
+
+requestAnimationFrame.
+
+Avoid excessive React re-renders.
+
+Do not store every hand landmark in React state.
+
+Use refs / mutable objects for high-frequency tracking data.
+
+Keep rendering outside the React component lifecycle where appropriate.
+
+Use GPU/WebGL where possible.
+
+========================================================
+PROJECT ARCHITECTURE
+========================================================
+
+Create clean modular files.
+
+Suggested:
+
+src/
+  components/
+    Camera.tsx
+    StartScreen.tsx
+
+  handTracking/
+    MediaPipeHands.ts
+    landmarks.ts
+    gestureDetection.ts
+    smoothing.ts
+
+  effects/
+    EffectManager.ts
+    effectPresets.ts
+
+  rendering/
+    WebGLRenderer.ts
+    distortionShader.ts
+    maskShader.ts
+
+  App.tsx
+
+Keep the code maintainable.
+
+Do not put everything into one giant file.
+
+========================================================
+IMPLEMENTATION ORDER
+========================================================
+
+IMPORTANT:
+
+Build and verify the application in this order.
+
+PHASE 1:
+Camera.
+
+PHASE 2:
+MediaPipe hand tracking.
+
+PHASE 3:
+Two-hand tracking.
+
+PHASE 4:
+Thumb/index fingertip coordinates.
+
+PHASE 5:
+Smooth tracking.
+
+PHASE 6:
+Four-point quadrilateral.
+
+PHASE 7:
+Polygon masking.
+
+PHASE 8:
+Camera distortion inside polygon.
+
+PHASE 9:
+RGB/chromatic effects.
+
+PHASE 10:
+Liquid/glass distortion.
+
+PHASE 11:
+Glitch.
+
+PHASE 12:
+Open/closed hand detection.
+
+PHASE 13:
+Frame hide/show.
+
+PHASE 14:
+Double tap detection.
+
+PHASE 15:
+10 effect presets.
+
+PHASE 16:
+Effect transitions.
+
+PHASE 17:
+Performance optimization.
+
+Do not skip the tracking and masking stages.
+
+========================================================
+ACCEPTANCE TEST
+========================================================
+
+The project is complete only when:
+
+✓ Camera works.
+✓ MediaPipe works.
+✓ One hand works.
+✓ Two hands work.
+✓ Four fingertips are tracked.
+✓ Fingertips move smoothly.
+✓ Quadrilateral follows the fingers.
+✓ Quadrilateral changes shape naturally.
+✓ Outside the quadrilateral the camera is normal.
+✓ Inside the quadrilateral the camera is distorted.
+✓ Face inside the frame becomes distorted.
+✓ Face outside remains normal.
+✓ Closed hands remove the frame.
+✓ Open hands restore the frame.
+✓ Double tap changes the effect.
+✓ Effects transition smoothly.
+✓ Last selected effect is preserved.
+✓ No unwanted UI appears over the camera.
+✓ No fullscreen distortion.
+✓ No fixed rectangle.
+✓ Tracking remains stable when changing effects.
+✓ Application maintains good FPS.
+
+========================================================
+FINAL EXPERIENCE
+========================================================
+
+The final result should feel like a futuristic experimental camera.
+
+The user looks into the webcam.
+
+They raise both hands.
+
+Their fingers create a floating digital window.
+
+The window follows their fingers.
+
+Inside that window:
+
+the actual live camera image bends,
+shifts,
+separates into RGB,
+warps like liquid glass,
+and occasionally glitches.
+
+Outside that window:
+
+the live camera remains completely normal.
+
+The user double taps their index finger:
+
+the distortion changes.
+
+They double tap again:
+
+another visual distortion appears.
+
+They close their hands:
+
+the digital window disappears.
+
+They open their hands:
+
+the digital window returns.
+
+The entire interaction should be:
+
+SMOOTH
+REAL-TIME
+RESPONSIVE
+MINIMAL
+FUTURISTIC
+ARTISTIC.
+
+DO NOT BUILD A DASHBOARD.
+
+DO NOT BUILD A NORMAL HAND TRACKING DEMO.
+
+DO NOT BUILD A FACE FILTER.
+
+DO NOT BUILD A FULLSCREEN GLITCH FILTER.
+
+BUILD A:
+
+HAND-CONTROLLED LIVE CAMERA DISTORTION WINDOW.
+
+========================================================
+FINAL INSTRUCTION TO REPLIT AGENT
+========================================================
+
+Actually create the files, install the required dependencies, configure Vite, and make the application run successfully in the Replit preview.
+
+Do not stop after explaining the solution.
+
+Implement the complete working application.
+
+If an implementation approach causes hand tracking to break, prioritize restoring stable hand tracking before adding visual effects.
+
+The most important requirement is:
+
+STABLE HAND TRACKING
++
+ACCURATE FOUR-FINGERTIP QUADRILATERAL
++
+DISTORTION ONLY INSIDE THAT QUADRILATERAL.
