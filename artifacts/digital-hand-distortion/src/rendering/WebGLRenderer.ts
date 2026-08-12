@@ -32,17 +32,16 @@ uniform vec4 u_p4;
 varying vec2 v_uv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-bool sameSide(vec2 a, vec2 b, vec2 p) { return (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x) >= 0.0; }
+bool rayCross(vec2 a, vec2 b, vec2 p) {
+  if ((a.y > p.y) == (b.y > p.y)) return false;
+  return p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x;
+}
 bool inside(vec2 p) {
-  bool a = sameSide(u_p1.xy, u_p2.xy, p);
-  bool b = sameSide(u_p2.xy, u_p3.xy, p);
-  bool c = sameSide(u_p3.xy, u_p4.xy, p);
-  bool d = sameSide(u_p4.xy, u_p1.xy, p);
-  bool e = !sameSide(u_p1.xy, u_p2.xy, p);
-  bool f = !sameSide(u_p2.xy, u_p3.xy, p);
-  bool g = !sameSide(u_p3.xy, u_p4.xy, p);
-  bool h = !sameSide(u_p4.xy, u_p1.xy, p);
-  return (a && b && c && d) || (e && f && g && h);
+  bool crossed = rayCross(u_p4.xy, u_p1.xy, p);
+  crossed = crossed != rayCross(u_p1.xy, u_p2.xy, p);
+  crossed = crossed != rayCross(u_p2.xy, u_p3.xy, p);
+  crossed = crossed != rayCross(u_p3.xy, u_p4.xy, p);
+  return crossed;
 }
 void main() {
   if (!inside(v_uv)) discard;
@@ -59,10 +58,13 @@ void main() {
   uv += centered * radius * u_radial * (1.0 + sin(t) * .4);
   if (u_pixel > 0.0) uv = floor(uv / u_pixel) * u_pixel + u_pixel * .5;
   float split = u_chroma * (1.0 + u_transition * 2.0) * (0.55 + n);
+  // The visible video is mirrored once with CSS. The WebGL layer is not
+  // transformed, so mirror the raw camera texture once here to match it.
+  vec2 cameraUv = vec2(1.0 - uv.x, uv.y);
   vec3 color;
-  color.r = texture2D(u_video, vec2(1.0 - uv.x - split, uv.y)).r;
-  color.g = texture2D(u_video, vec2(1.0 - uv.x, uv.y)).g;
-  color.b = texture2D(u_video, vec2(1.0 - uv.x + split, uv.y)).b;
+  color.r = texture2D(u_video, vec2(cameraUv.x - split, cameraUv.y)).r;
+  color.g = texture2D(u_video, cameraUv).g;
+  color.b = texture2D(u_video, vec2(cameraUv.x + split, cameraUv.y)).b;
   color *= 1.0 + n * .05;
   float edge = smoothstep(.0, .018, min(min(abs(v_uv.x-u_p1.x), abs(v_uv.x-u_p3.x)), min(abs(v_uv.y-u_p1.y), abs(v_uv.y-u_p2.y))));
   gl_FragColor = vec4(color, u_alpha * (.88 + edge * .12));

@@ -1,0 +1,593 @@
+PATCH THE CURRENT WORKING PROJECT ONLY.
+
+IMPORTANT:
+The current project is already working well.
+DO NOT REBUILD IT.
+DO NOT REPLACE THE EXISTING HAND TRACKING.
+DO NOT REPLACE THE EXISTING DISTORTION SYSTEM.
+DO NOT REMOVE THE CURRENT EFFECTS.
+
+I need THREE specific fixes:
+
+1. Make the hand contour lines look like futuristic digital technology.
+2. Make the quadrilateral work correctly even when the hands/fingers CROSS.
+3. Fix the camera/image orientation INSIDE the distortion frame.
+
+========================================================
+FIX 1 — FUTURISTIC DIGITAL HAND CONTOUR
+========================================================
+
+The current finger lines look too much like a normal MediaPipe skeleton.
+
+Replace ONLY the visual style of the finger lines.
+
+I want the lines to look like:
+
+FUTURISTIC DIGITAL HAND SCANNING
++
+HOLOGRAPHIC TECHNOLOGY
++
+DIGITAL CIRCUIT TRACE.
+
+The lines should follow the actual structure of the fingers.
+
+Use the existing smoothed MediaPipe landmarks.
+
+Finger paths:
+
+THUMB:
+1 → 2 → 3 → 4
+
+INDEX:
+5 → 6 → 7 → 8
+
+MIDDLE:
+9 → 10 → 11 → 12
+
+RING:
+13 → 14 → 15 → 16
+
+PINKY:
+17 → 18 → 19 → 20
+
+Also optionally connect:
+
+WRIST 0
+→
+5
+→
+9
+→
+13
+→
+17
+
+but keep this subtle.
+
+========================================================
+DIGITAL LINE STYLE
+========================================================
+
+DO NOT draw a normal continuous skeleton line.
+
+Instead create a futuristic digital tracing effect.
+
+Use:
+
+- thin segmented lines
+- small gaps between segments
+- tiny glowing nodes
+- short horizontal/diagonal digital ticks
+- subtle cyan/blue glow
+- very subtle RGB offset
+- occasional tiny pulse
+- subtle transparency variation.
+
+The line should look like a futuristic scanner is analyzing the hand.
+
+Visual concept:
+
+finger
+    ╲
+     ╲━━━●━━━╲
+             ╲━━●
+
+NOT:
+
+finger
+    ────────────
+
+The line should remain very thin.
+
+Recommended:
+
+line width:
+0.7px – 1.4px
+
+opacity:
+0.20 – 0.45
+
+Do not make it extremely bright.
+
+========================================================
+DIGITAL NODES
+========================================================
+
+At selected important points, create very small glowing nodes.
+
+Especially:
+
+thumb tip
+index tip
+middle fingertip
+ring fingertip
+pinky fingertip.
+
+Do NOT put large circles on every landmark.
+
+Nodes should be:
+
+1–3px
+
+with a very subtle glow.
+
+Some nodes can pulse slowly.
+
+========================================================
+DIGITAL SCAN DETAILS
+========================================================
+
+Add tiny secondary details around some finger segments:
+
+short horizontal lines
+small brackets
+tiny ticks
+small digital particles.
+
+But keep them very subtle.
+
+They should appear attached to the hand contour.
+
+Do NOT create UI.
+
+Do NOT display numbers.
+
+Do NOT display landmark labels.
+
+Do NOT make it look like a debugging skeleton.
+
+========================================================
+HAND CONTOUR ANIMATION
+========================================================
+
+Make the digital lines subtly animate.
+
+Possible animation:
+
+a small light travels along the finger path.
+
+Example:
+
+───────●──────────
+      light
+
+The light should move slowly.
+
+Do not make the animation distracting.
+
+The entire hand should feel like it is being scanned by a futuristic digital system.
+
+========================================================
+FIX 2 — FRAME MUST WORK WHEN HANDS CROSS
+========================================================
+
+THIS IS CRITICAL.
+
+The current quadrilateral breaks when the hands/fingers cross.
+
+For example:
+
+LEFT HAND crosses over RIGHT HAND.
+
+The current point order:
+
+P1 → P2 → P3 → P4
+
+can create a self-intersecting "bow-tie" polygon.
+
+DO NOT assume that fixed point order is always correct.
+
+The frame must remain a valid quadrilateral even when:
+
+- hands cross
+- index fingers cross
+- thumbs cross
+- hands rotate
+- hands overlap
+- left hand moves to the right side
+- right hand moves to the left side.
+
+========================================================
+DYNAMIC QUADRILATERAL ORDER
+========================================================
+
+Create a robust polygon ordering algorithm.
+
+DO NOT depend permanently on:
+
+P1 = left thumb
+P2 = left index
+P3 = right index
+P4 = right thumb
+
+as the drawing order.
+
+Instead:
+
+1. Collect the four fingertip screen coordinates.
+2. Calculate their centroid.
+3. Sort the four points by their angle around the centroid.
+4. Use the sorted points to create the polygon.
+5. Ensure the polygon has a consistent clockwise or counter-clockwise winding order.
+6. Reject invalid/self-intersecting polygons.
+7. If necessary, use the convex hull of the four points.
+
+Concept:
+
+points
+↓
+centroid
+↓
+angle of each point
+↓
+sort around centroid
+↓
+convex polygon
+↓
+valid quadrilateral.
+
+This MUST work regardless of which hand is physically on the left or right side.
+
+========================================================
+IMPORTANT CROSSING TEST
+========================================================
+
+Test this exact situation:
+
+LEFT HAND:
+moves toward the RIGHT side.
+
+RIGHT HAND:
+moves toward the LEFT side.
+
+Then make the hands cross.
+
+The frame must:
+
+- remain visible
+- remain a single valid polygon
+- NOT form a bow-tie
+- NOT invert
+- NOT suddenly disappear
+- NOT produce a self-intersecting mask
+- continue following the fingertips.
+
+========================================================
+FRAME ORIENTATION
+========================================================
+
+The frame should remain visually stable.
+
+When the hands rotate:
+
+the frame rotates naturally.
+
+When the hands cross:
+
+the frame should reorganize its point order automatically.
+
+Do not flip the entire frame.
+
+Do not rotate it unexpectedly.
+
+Do not jump corners.
+
+Use smooth interpolation between the previous polygon and the new polygon where possible.
+
+========================================================
+FIX 3 — IMAGE INSIDE FRAME IS REVERSED
+========================================================
+
+The camera image inside the distortion frame is currently oriented incorrectly / appears reversed.
+
+Fix ONLY the texture orientation inside the distortion.
+
+The visual camera should behave like a normal mirrored selfie camera.
+
+IMPORTANT:
+
+The following three systems must use the SAME coordinate convention:
+
+1. Webcam video
+2. MediaPipe landmarks
+3. WebGL/canvas distortion texture.
+
+Do NOT mirror one layer twice.
+
+========================================================
+COORDINATE SYSTEM
+========================================================
+
+Determine whether the current video element is already mirrored with CSS.
+
+For example, if the video uses:
+
+transform: scaleX(-1);
+
+then DO NOT apply another horizontal flip to the WebGL texture unless required.
+
+If the WebGL texture itself needs mirroring:
+
+apply it exactly once.
+
+Do NOT blindly use:
+
+u = 1.0 - u
+
+in multiple places.
+
+There must be exactly ONE intentional horizontal mirror transformation.
+
+========================================================
+IMPORTANT
+========================================================
+
+The fingertip positions and the distorted camera texture must visually agree.
+
+Example:
+
+If my real hand moves LEFT:
+
+the hand appears LEFT on screen.
+
+The four frame points move LEFT.
+
+The image inside the frame should maintain the SAME visual orientation as the camera.
+
+The distortion should NOT create a second mirrored image.
+
+========================================================
+TEXTURE ORIENTATION
+========================================================
+
+Check the WebGL UV coordinates.
+
+Make sure:
+
+top-left camera pixel
+maps to
+top-left visual camera.
+
+Make sure:
+
+top-right camera pixel
+maps to
+top-right visual camera.
+
+unless the application intentionally mirrors the entire camera once.
+
+The frame itself must not cause an additional horizontal flip.
+
+========================================================
+DO NOT CHANGE THE MAIN EFFECT
+========================================================
+
+Keep all existing effects:
+
+RGB split
+liquid glass
+chromatic aberration
+glitch
+distortion
+double tap
+effect switching.
+
+Do not rewrite the shader unless necessary to correct the texture orientation.
+
+========================================================
+FRAME MASK
+========================================================
+
+The distortion mask must use the dynamically sorted quadrilateral.
+
+Do NOT use the old fixed point order.
+
+The WebGL/canvas clipping path must receive:
+
+sorted convex quadrilateral points.
+
+This is important for crossed hands.
+
+========================================================
+SMOOTHNESS
+========================================================
+
+Keep the existing smoothing.
+
+Do NOT make tracking more laggy.
+
+The dynamic point sorting must NOT cause visible corner jumping.
+
+Use stable point correspondence where possible.
+
+If the sorted points change order between frames:
+
+interpolate carefully.
+
+Avoid:
+
+corner swapping
+jumping
+flashing
+frame inversion.
+
+========================================================
+CLOSED HAND
+========================================================
+
+Keep the current closed-hand behavior.
+
+When hands close:
+
+frame disappears.
+
+Finger digital lines also disappear.
+
+Do not change this behavior.
+
+========================================================
+NO EXTRA UI
+========================================================
+
+Do not add:
+
+buttons
+text
+labels
+FPS
+coordinates
+landmark numbers
+debug information.
+
+The camera remains clean.
+
+========================================================
+FINAL VISUAL TARGET
+========================================================
+
+The final visual should look like:
+
+A futuristic digital scanner is observing the user's hands.
+
+Each finger has a very thin technological contour.
+
+The contour contains:
+
+segmented glowing traces
++
+tiny digital nodes
++
+subtle scanning pulses
++
+small digital ticks.
+
+At the same time, the fingertips control a floating distortion window.
+
+The distortion window follows the four fingertips.
+
+The window can rotate.
+
+The window can resize.
+
+The window can become a different shape.
+
+MOST IMPORTANT:
+
+THE WINDOW MUST STILL WORK WHEN THE HANDS CROSS.
+
+There must never be a bow-tie/self-intersecting frame.
+
+Inside the frame:
+
+the LIVE CAMERA IMAGE is distorted.
+
+Outside:
+
+the camera remains completely normal.
+
+The image inside the frame must have the correct visual orientation and must NOT be accidentally flipped twice.
+
+========================================================
+TEST THESE EXACT SCENARIOS
+========================================================
+
+TEST 1:
+Both hands separated.
+
+Expected:
+normal frame.
+
+TEST 2:
+Move hands closer.
+
+Expected:
+frame becomes smaller.
+
+TEST 3:
+Move hands apart.
+
+Expected:
+frame becomes larger.
+
+TEST 4:
+Rotate both hands.
+
+Expected:
+frame rotates naturally.
+
+TEST 5:
+Move left hand across the right hand.
+
+Expected:
+frame remains valid.
+
+TEST 6:
+Move right hand across the left hand.
+
+Expected:
+frame remains valid.
+
+TEST 7:
+Cross both hands completely.
+
+Expected:
+NO BOW-TIE.
+NO SELF-INTERSECTION.
+NO FRAME INVERSION.
+
+TEST 8:
+Look at your face inside the frame.
+
+Expected:
+face orientation matches the camera.
+No unexpected second mirror.
+
+TEST 9:
+Move left/right.
+
+Expected:
+camera, hand lines, frame and distortion all remain visually aligned.
+
+TEST 10:
+Close hands.
+
+Expected:
+frame and digital finger lines fade away.
+
+========================================================
+CRITICAL INSTRUCTION
+========================================================
+
+The current project is already good.
+
+DO NOT REBUILD.
+
+DO NOT CHANGE THE CORE ARCHITECTURE.
+
+ONLY PATCH:
+
+1. FUTURISTIC DIGITAL FINGER CONTOUR
+2. CROSS-HAND QUADRILATERAL HANDLING
+3. IMAGE/TEXTURE ORIENTATION INSIDE THE FRAME.
+
+Everything else must remain unchanged.

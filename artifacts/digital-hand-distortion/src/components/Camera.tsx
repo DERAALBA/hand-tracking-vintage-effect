@@ -7,13 +7,124 @@ import { SmoothPoint } from '../handTracking/smoothing';
 import { WebGLRenderer } from '../rendering/WebGLRenderer';
 
 type CameraProps = { onError: (message: string) => void };
-type PointSet = { points: Point[]; open: boolean };
+type PointSet = { points: Point[]; open: boolean; gesturePoints: Point[] };
 type ContourHand = { landmarks: Point[]; alpha: number };
 
 const DEBUG = false;
 
-function orderedPoints(hands: HandResult[]): PointSet {
-  if (hands.length < 2) return { points: [], open: false };
+const FINGER_PATHS = [
+  [1, 2, 3, 4],
+  [5, 6, 7, 8],
+  [9, 10, 11, 12],
+  [13, 14, 15, 16],
+  [17, 18, 19, 20],
+];
+
+function cross(a: Point, b: Point, c: Point) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function signedArea(points: Point[]) {
+  return points.reduce((area, point, index) => {
+    const next = points[(index + 1) % points.length];
+    return area + point.x * next.y - next.x * point.y;
+  }, 0) / 2;
+}
+
+function centroid(points: Point[]): Point {
+  return points.reduce((center, point) => ({
+    x: center.x + point.x / points.length,
+    y: center.y + point.y / points.length,
+  }), { x: 0, y: 0 });
+}
+
+function angleOrder(points: Point[]) {
+  const center = centroid(points);
+  const ordered = [...points].sort((a, b) => (
+    Math.atan2(a.y - center.y, a.x - center.x)
+    - Math.atan2(b.y - center.y, b.x - center.x)
+  ));
+  return signedArea(ordered) < 0 ? ordered.reverse() : ordered;
+}
+
+function convexHull(points: Point[]) {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length <= 1) return sorted;
+  const lower: Point[] = [];
+  sorted.forEach((point) => {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) lower.pop();
+    lower.push(point);
+  });
+  const upper: Point[] = [];
+  [...sorted].reverse().forEach((point) => {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) upper.pop();
+    upper.push(point);
+  });
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function onSegment(a: Point, b: Point, point: Point) {
+  return Math.min(a.x, b.x) - 0.0001 <= point.x
+    && point.x <= Math.max(a.x, b.x) + 0.0001
+    && Math.min(a.y, b.y) - 0.0001 <= point.y
+    && point.y <= Math.max(a.y, b.y) + 0.0001;
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point) {
+  const abC = cross(a, b, c);
+  const abD = cross(a, b, d);
+  const cdA = cross(c, d, a);
+  const cdB = cross(c, d, b);
+  if (((abC > 0 && abD < 0) || (abC < 0 && abD > 0))
+    && ((cdA > 0 && cdB < 0) || (cdA < 0 && cdB > 0))) return true;
+  return (Math.abs(abC) < 0.0001 && onSegment(a, b, c))
+    || (Math.abs(abD) < 0.0001 && onSegment(a, b, d))
+    || (Math.abs(cdA) < 0.0001 && onSegment(c, d, a))
+    || (Math.abs(cdB) < 0.0001 && onSegment(c, d, b));
+}
+
+function isValidPolygon(points: Point[]) {
+  if (points.length !== 4 || Math.abs(signedArea(points)) < 0.0001) return false;
+  for (let first = 0; first < points.length; first += 1) {
+    for (let second = first + 1; second < points.length; second += 1) {
+      if (second === first + 1 || (first === 0 && second === points.length - 1)) continue;
+      if (segmentsIntersect(
+        points[first],
+        points[(first + 1) % points.length],
+        points[second],
+        points[(second + 1) % points.length],
+      )) return false;
+    }
+  }
+  return true;
+}
+
+function distanceSquared(a: Point, b: Point) {
+  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+}
+
+function stablePolygonOrder(points: Point[], previous: Point[]) {
+  const hull = convexHull(points);
+  const base = angleOrder(hull.length === 4 ? hull : points);
+  if (!isValidPolygon(base)) return previous.length === 4 ? previous : [];
+  if (previous.length !== 4) return base;
+  let best = base;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (let offset = 0; offset < base.length; offset += 1) {
+    const candidate = base.map((_, index) => base[(index + offset) % base.length]);
+    const cost = candidate.reduce((sum, point, index) => sum + distanceSquared(point, previous[index]), 0);
+    if (cost < bestCost) {
+      best = candidate;
+      bestCost = cost;
+    }
+  }
+  return best;
+}
+
+function orderedPoints(hands: HandResult[], previous: Point[]): PointSet {
+  if (hands.length < 2) return { points: [], open: false, gesturePoints: [] };
   const prepared = hands.map((hand) => ({
     ...hand,
     landmarks: hand.landmarks.map(mirroredPoint),
@@ -21,19 +132,85 @@ function orderedPoints(hands: HandResult[]): PointSet {
   })).sort((a, b) => a.screenX - b.screenX);
   const left = prepared[0];
   const right = prepared[1];
-  if (!left || !right || !isOpenHand(left.landmarks) || !isOpenHand(right.landmarks)) return { points: [], open: false };
+  if (!left || !right || !isOpenHand(left.landmarks) || !isOpenHand(right.landmarks)) {
+    return { points: [], open: false, gesturePoints: [] };
+  }
+  const gesturePoints = [left.landmarks[INDEX_TIP], right.landmarks[INDEX_TIP]];
+  const framePoints = [
+    left.landmarks[THUMB_TIP],
+    left.landmarks[INDEX_TIP],
+    right.landmarks[INDEX_TIP],
+    right.landmarks[THUMB_TIP],
+  ];
+  const points = stablePolygonOrder(framePoints, previous);
   return {
-    open: true,
-    points: [
-      left.landmarks[THUMB_TIP],
-      left.landmarks[INDEX_TIP],
-      right.landmarks[INDEX_TIP],
-      right.landmarks[THUMB_TIP],
-    ],
+    open: points.length === 4,
+    points,
+    gesturePoints,
   };
 }
 
-function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number, contours: ContourHand[] = []) {
+function drawSegmentedPath(
+  ctx: CanvasRenderingContext2D,
+  path: number[],
+  landmarks: Point[],
+  width: number,
+  height: number,
+) {
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const start = landmarks[path[index]];
+    const end = landmarks[path[index + 1]];
+    const drawPiece = (from: number, to: number) => {
+      const x1 = (start.x + (end.x - start.x) * from) * width;
+      const y1 = (start.y + (end.y - start.y) * from) * height;
+      const x2 = (start.x + (end.x - start.x) * to) * width;
+      const y2 = (start.y + (end.y - start.y) * to) * height;
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+    };
+    drawPiece(.05, .43);
+    drawPiece(.57, .95);
+  }
+}
+
+function pointAlongPath(path: number[], landmarks: Point[], progress: number): Point {
+  let totalLength = 0;
+  for (let index = 0; index < path.length - 1; index += 1) {
+    totalLength += Math.hypot(
+      landmarks[path[index + 1]].x - landmarks[path[index]].x,
+      landmarks[path[index + 1]].y - landmarks[path[index]].y,
+    );
+  }
+  let distance = totalLength * progress;
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const start = landmarks[path[index]];
+    const end = landmarks[path[index + 1]];
+    const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
+    if (distance <= segmentLength) {
+      const amount = segmentLength ? distance / segmentLength : 0;
+      return {
+        x: start.x + (end.x - start.x) * amount,
+        y: start.y + (end.y - start.y) * amount,
+      };
+    }
+    distance -= segmentLength;
+  }
+  return landmarks[path[path.length - 1]];
+}
+
+function drawDigitalTick(ctx: CanvasRenderingContext2D, point: Point, before: Point, after: Point, width: number, height: number) {
+  const dx = after.x - before.x;
+  const dy = after.y - before.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const tickX = -dy / length * 2.2;
+  const tickY = dx / length * 2.2;
+  const x = point.x * width;
+  const y = point.y * height;
+  ctx.moveTo(x - tickX, y - tickY);
+  ctx.lineTo(x + tickX, y + tickY);
+}
+
+function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number, contours: ContourHand[] = [], time = 0) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const width = canvas.clientWidth;
@@ -67,46 +244,94 @@ function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number, co
     ctx.restore();
   }
 
-  const paths = [
-    [1, 2, 3, 4],
-    [5, 6, 7, 8],
-    [9, 10, 11, 12],
-    [13, 14, 15, 16],
-    [17, 18, 19, 20],
-  ];
-  contours.forEach(({ landmarks, alpha: contourAlpha }) => {
+  contours.forEach(({ landmarks, alpha: contourAlpha }, handIndex) => {
     if (landmarks.length < 21 || contourAlpha < .01) return;
+    const pulse = (Math.sin(time * .0012 + handIndex * 1.7) + 1) * .5;
+    const scanProgress = (time * .00008 + handIndex * .21) % 1;
     ctx.save();
-    ctx.globalAlpha = contourAlpha * .24;
-    ctx.lineWidth = .75;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowBlur = 4;
-    ctx.shadowColor = 'rgba(70, 218, 242, .28)';
-    ctx.strokeStyle = 'rgba(165, 236, 244, .9)';
-    paths.forEach((path) => {
+    ctx.lineWidth = .8;
+    ctx.shadowBlur = 0;
+
+    // Low-opacity color fringes make the trace feel projected rather than
+    // like a conventional skeleton overlay.
+    ctx.globalAlpha = contourAlpha * .07;
+    ctx.strokeStyle = 'rgba(74, 125, 255, .9)';
+    ctx.translate(-.8, 0);
+    FINGER_PATHS.forEach((path) => {
       ctx.beginPath();
-      path.forEach((landmarkIndex, index) => {
-        const point = landmarks[landmarkIndex];
-        const x = point.x * width;
-        const y = point.y * height;
-        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
+      drawSegmentedPath(ctx, path, landmarks, width, height);
       ctx.stroke();
     });
-    ctx.globalAlpha = contourAlpha * .075;
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(67, 142, 255, .8)';
-    ctx.translate(-.8, 0);
-    paths.forEach((path) => {
+    ctx.translate(1.6, 0);
+    ctx.strokeStyle = 'rgba(255, 71, 111, .72)';
+    FINGER_PATHS.forEach((path) => {
       ctx.beginPath();
-      path.forEach((landmarkIndex, index) => {
-        const point = landmarks[landmarkIndex];
-        const x = point.x * width;
-        const y = point.y * height;
-        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
+      drawSegmentedPath(ctx, path, landmarks, width, height);
       ctx.stroke();
+    });
+    ctx.translate(-.8, 0);
+
+    ctx.globalAlpha = contourAlpha * (.22 + pulse * .08);
+    ctx.shadowBlur = 5;
+    ctx.shadowColor = 'rgba(65, 218, 242, .3)';
+    ctx.strokeStyle = 'rgba(153, 237, 246, .92)';
+    FINGER_PATHS.forEach((path) => {
+      ctx.beginPath();
+      drawSegmentedPath(ctx, path, landmarks, width, height);
+      ctx.stroke();
+    });
+
+    // A faint wrist-to-knuckle trace grounds the finger scan without turning
+    // it into a full hand skeleton.
+    ctx.globalAlpha = contourAlpha * .075;
+    ctx.shadowBlur = 2;
+    ctx.strokeStyle = 'rgba(87, 166, 255, .8)';
+    ctx.beginPath();
+    drawSegmentedPath(ctx, [0, 5, 9, 13, 17], landmarks, width, height);
+    ctx.stroke();
+
+    // Small scan ticks sit at selected joints, not every landmark.
+    ctx.globalAlpha = contourAlpha * .16;
+    ctx.shadowBlur = 2;
+    ctx.strokeStyle = 'rgba(127, 220, 255, .8)';
+    FINGER_PATHS.forEach((path) => {
+      for (let index = 1; index < path.length - 1; index += 2) {
+        ctx.beginPath();
+        drawDigitalTick(
+          ctx,
+          landmarks[path[index]],
+          landmarks[path[index - 1]],
+          landmarks[path[index + 1]],
+          width,
+          height,
+        );
+        ctx.stroke();
+      }
+    });
+
+    // Only the five fingertips receive nodes; the joints stay line-only.
+    ctx.shadowBlur = 7;
+    ctx.shadowColor = 'rgba(68, 219, 242, .45)';
+    [4, 8, 12, 16, 20].forEach((tipIndex, index) => {
+      const point = landmarks[tipIndex];
+      const radius = 1.05 + ((Math.sin(time * .001 + index * .9 + handIndex) + 1) * .22);
+      ctx.globalAlpha = contourAlpha * (.24 + pulse * .08);
+      ctx.fillStyle = 'rgba(182, 247, 250, .92)';
+      ctx.beginPath();
+      ctx.arc(point.x * width, point.y * height, radius, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // A quiet traveling pulse suggests the hand is actively being scanned.
+    ctx.globalAlpha = contourAlpha * (.32 + pulse * .12);
+    ctx.fillStyle = 'rgba(219, 253, 255, .95)';
+    FINGER_PATHS.forEach((path, pathIndex) => {
+      const point = pointAlongPath(path, landmarks, (scanProgress + pathIndex * .13) % 1);
+      ctx.beginPath();
+      ctx.arc(point.x * width, point.y * height, 1.15, 0, Math.PI * 2);
+      ctx.fill();
     });
     ctx.restore();
   });
@@ -157,6 +382,7 @@ export function Camera({ onError }: CameraProps) {
     Array.from({ length: 21 }, () => new SmoothPoint()),
   ]);
   const smoothRef = useRef([new SmoothPoint(), new SmoothPoint(), new SmoothPoint(), new SmoothPoint()]);
+  const polygonRef = useRef<Point[]>([]);
   const alphaRef = useRef(0);
   const targetAlphaRef = useRef(0);
   const effectIndexRef = useRef(0);
@@ -197,16 +423,17 @@ export function Camera({ onError }: CameraProps) {
         contourTargetAlphaRef.current[handIndex] = isOpenHand(hand.landmarks) ? 1 : 0;
       });
 
-      const set = orderedPoints(hands);
+      const set = orderedPoints(hands, polygonRef.current);
       if (!set.open) {
         targetAlphaRef.current = 0;
         pointsRef.current = [];
         return;
       }
       pointsRef.current = set.points.map((point, index) => ({ ...smoothRef.current[index].update(point) }));
+      polygonRef.current = pointsRef.current.map((point) => ({ ...point }));
       targetAlphaRef.current = 1;
       const now = performance.now();
-      const indexPoints = [set.points[1], set.points[2]];
+      const indexPoints = set.gesturePoints;
       indexPoints.forEach((point, index) => {
         if (detectorRef.current.update(String(index), point, now)) {
           effectIndexRef.current = (effectIndexRef.current + 1) % EFFECT_PRESETS.length;
@@ -233,7 +460,7 @@ export function Camera({ onError }: CameraProps) {
             contourTargetAlphaRef.current[index] ? .16 : .2
           );
         });
-        drawFrame(frameCanvas, points, alphaRef.current, contourRef.current);
+        drawFrame(frameCanvas, points, alphaRef.current, contourRef.current, time);
       }
       animation = requestAnimationFrame(render);
     };
