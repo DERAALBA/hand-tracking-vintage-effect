@@ -8,6 +8,7 @@ import { WebGLRenderer } from '../rendering/WebGLRenderer';
 
 type CameraProps = { onError: (message: string) => void };
 type PointSet = { points: Point[]; open: boolean };
+type ContourHand = { landmarks: Point[]; alpha: number };
 
 const DEBUG = false;
 
@@ -15,6 +16,7 @@ function orderedPoints(hands: HandResult[]): PointSet {
   if (hands.length < 2) return { points: [], open: false };
   const prepared = hands.map((hand) => ({
     ...hand,
+    landmarks: hand.landmarks.map(mirroredPoint),
     screenX: 1 - (hand.landmarks[0]?.x ?? .5),
   })).sort((a, b) => a.screenX - b.screenX);
   const left = prepared[0];
@@ -23,15 +25,15 @@ function orderedPoints(hands: HandResult[]): PointSet {
   return {
     open: true,
     points: [
-      mirroredPoint(left.landmarks[THUMB_TIP]),
-      mirroredPoint(left.landmarks[INDEX_TIP]),
-      mirroredPoint(right.landmarks[INDEX_TIP]),
-      mirroredPoint(right.landmarks[THUMB_TIP]),
+      left.landmarks[THUMB_TIP],
+      left.landmarks[INDEX_TIP],
+      right.landmarks[INDEX_TIP],
+      right.landmarks[THUMB_TIP],
     ],
   };
 }
 
-function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number) {
+function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number, contours: ContourHand[] = []) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const width = canvas.clientWidth;
@@ -42,27 +44,72 @@ function drawFrame(canvas: HTMLCanvasElement, points: Point[], alpha: number) {
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
-  if (points.length !== 4 || alpha < .01) return;
-  ctx.save();
-  ctx.globalAlpha = alpha * .55;
-  ctx.beginPath();
-  points.forEach((point, index) => {
-    const x = point.x * width; const y = point.y * height;
-    if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  if (points.length === 4 && alpha >= .01) {
+    ctx.save();
+    ctx.globalAlpha = alpha * .55;
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      const x = point.x * width; const y = point.y * height;
+      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = 'rgba(63, 224, 242, .45)';
+    ctx.strokeStyle = 'rgba(115, 231, 237, .55)';
+    ctx.lineWidth = .8;
+    ctx.stroke();
+    ctx.globalAlpha = alpha * .22;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(227, 77, 111, .7)';
+    ctx.lineWidth = .5;
+    ctx.setLineDash([2, 7]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const paths = [
+    [1, 2, 3, 4],
+    [5, 6, 7, 8],
+    [9, 10, 11, 12],
+    [13, 14, 15, 16],
+    [17, 18, 19, 20],
+  ];
+  contours.forEach(({ landmarks, alpha: contourAlpha }) => {
+    if (landmarks.length < 21 || contourAlpha < .01) return;
+    ctx.save();
+    ctx.globalAlpha = contourAlpha * .24;
+    ctx.lineWidth = .75;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = 'rgba(70, 218, 242, .28)';
+    ctx.strokeStyle = 'rgba(165, 236, 244, .9)';
+    paths.forEach((path) => {
+      ctx.beginPath();
+      path.forEach((landmarkIndex, index) => {
+        const point = landmarks[landmarkIndex];
+        const x = point.x * width;
+        const y = point.y * height;
+        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    ctx.globalAlpha = contourAlpha * .075;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(67, 142, 255, .8)';
+    ctx.translate(-.8, 0);
+    paths.forEach((path) => {
+      ctx.beginPath();
+      path.forEach((landmarkIndex, index) => {
+        const point = landmarks[landmarkIndex];
+        const x = point.x * width;
+        const y = point.y * height;
+        if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    });
+    ctx.restore();
   });
-  ctx.closePath();
-  ctx.shadowBlur = 12;
-  ctx.shadowColor = 'rgba(63, 224, 242, .45)';
-  ctx.strokeStyle = 'rgba(115, 231, 237, .55)';
-  ctx.lineWidth = .8;
-  ctx.stroke();
-  ctx.globalAlpha = alpha * .22;
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = 'rgba(227, 77, 111, .7)';
-  ctx.lineWidth = .5;
-  ctx.setLineDash([2, 7]);
-  ctx.stroke();
-  ctx.restore();
 }
 
 function drawFallback(canvas: HTMLCanvasElement, video: HTMLVideoElement, points: Point[], alpha: number, time: number) {
@@ -100,6 +147,15 @@ export function Camera({ onError }: CameraProps) {
   const effectCanvasRef = useRef<HTMLCanvasElement>(null);
   const frameCanvasRef = useRef<HTMLCanvasElement>(null);
   const pointsRef = useRef<Point[]>([]);
+  const contourRef = useRef<ContourHand[]>([
+    { landmarks: [], alpha: 0 },
+    { landmarks: [], alpha: 0 },
+  ]);
+  const contourTargetAlphaRef = useRef([0, 0]);
+  const contourSmoothRef = useRef([
+    Array.from({ length: 21 }, () => new SmoothPoint()),
+    Array.from({ length: 21 }, () => new SmoothPoint()),
+  ]);
   const smoothRef = useRef([new SmoothPoint(), new SmoothPoint(), new SmoothPoint(), new SmoothPoint()]);
   const alphaRef = useRef(0);
   const targetAlphaRef = useRef(0);
@@ -127,6 +183,20 @@ export function Camera({ onError }: CameraProps) {
     };
 
     const onHands = (hands: HandResult[]) => {
+      const prepared = hands.map((hand) => ({
+        landmarks: hand.landmarks.map(mirroredPoint),
+        screenX: 1 - (hand.landmarks[0]?.x ?? .5),
+      })).sort((a, b) => a.screenX - b.screenX);
+
+      contourTargetAlphaRef.current = [0, 0];
+      prepared.slice(0, 2).forEach((hand, handIndex) => {
+        const smoothed = hand.landmarks.map((point, landmarkIndex) => (
+          contourSmoothRef.current[handIndex][landmarkIndex].update(point)
+        ));
+        contourRef.current[handIndex].landmarks = smoothed.map((point) => ({ ...point }));
+        contourTargetAlphaRef.current[handIndex] = isOpenHand(hand.landmarks) ? 1 : 0;
+      });
+
       const set = orderedPoints(hands);
       if (!set.open) {
         targetAlphaRef.current = 0;
@@ -158,7 +228,12 @@ export function Camera({ onError }: CameraProps) {
         const preset = EFFECT_PRESETS[effectIndexRef.current];
         if (rendererRef.current && !fallbackRef.current) rendererRef.current.render(video, points, preset, alphaRef.current, time, transitionRef.current);
         else drawFallback(effectCanvas, video, points, alphaRef.current, time);
-        drawFrame(frameCanvas, points, alphaRef.current);
+        contourRef.current.forEach((contour, index) => {
+          contour.alpha += (contourTargetAlphaRef.current[index] - contour.alpha) * (
+            contourTargetAlphaRef.current[index] ? .16 : .2
+          );
+        });
+        drawFrame(frameCanvas, points, alphaRef.current, contourRef.current);
       }
       animation = requestAnimationFrame(render);
     };

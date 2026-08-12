@@ -1,0 +1,319 @@
+PATCH THE EXISTING WORKING PROJECT.
+
+IMPORTANT:
+The current version is already working well.
+DO NOT REBUILD THE PROJECT.
+DO NOT CHANGE THE MAIN EFFECT.
+DO NOT CHANGE THE HAND TRACKING ARCHITECTURE.
+DO NOT CHANGE THE QUADRILATERAL DISTORTION.
+DO NOT REMOVE ANY EXISTING EFFECT.
+
+I only want TWO visual/tracking improvements.
+
+========================================================
+FIX 1 — CORRECT MIRROR / ORIENTATION
+========================================================
+
+The current camera/hand interaction feels reversed.
+
+Fix the horizontal mirroring so the camera behaves naturally like a selfie camera.
+
+When I move my real hand:
+
+REAL HAND MOVES LEFT
+→
+HAND ON SCREEN ALSO APPEARS TO MOVE LEFT.
+
+REAL HAND MOVES RIGHT
+→
+HAND ON SCREEN ALSO APPEARS TO MOVE RIGHT.
+
+Do NOT reverse the fingertip coordinates incorrectly.
+
+The webcam can remain mirrored like a normal front-facing selfie camera, BUT:
+
+MediaPipe landmark coordinates MUST be transformed consistently with the mirrored video.
+
+The visual position of:
+
+- left hand
+- right hand
+- thumb
+- index finger
+- quadrilateral corners
+
+must match what I see in the mirrored camera.
+
+IMPORTANT:
+
+Do not simply flip the canvas without also correcting the landmark coordinates.
+
+The video transform and landmark coordinate transform must use the SAME coordinate system.
+
+For a horizontally mirrored camera, use the appropriate transformation such as:
+
+screenX = 1 - landmark.x
+
+only where required by the current rendering pipeline.
+
+Do not blindly apply the transformation twice.
+
+The final result must feel like looking into a normal mirror.
+
+========================================================
+FIX 2 — ADD SUBTLE FINGER CONTOUR LINES
+========================================================
+
+Add a subtle visual line that follows the detected shape/path of each finger.
+
+IMPORTANT:
+
+I DO NOT WANT ANOTHER RECTANGLE.
+
+I DO NOT WANT A BOX.
+
+I DO NOT WANT A LINE CONNECTING ONLY THE FOUR FRAME CORNERS.
+
+I want subtle DIGITAL FINGER CONTOUR LINES.
+
+Use MediaPipe hand landmarks to approximate the actual finger structure.
+
+For each detected hand, use the relevant landmarks:
+
+WRIST = 0
+
+THUMB:
+1 → 2 → 3 → 4
+
+INDEX:
+5 → 6 → 7 → 8
+
+MIDDLE:
+9 → 10 → 11 → 12
+
+RING:
+13 → 14 → 15 → 16
+
+PINKY:
+17 → 18 → 19 → 20
+
+Draw very thin lines following these landmark paths.
+
+========================================================
+FINGER LINE STYLE
+========================================================
+
+The lines must be:
+
+- extremely thin
+- subtle
+- semi-transparent
+- futuristic
+- smooth
+- slightly digital
+- not distracting.
+
+Use approximately:
+
+lineWidth: 1px
+
+or:
+
+0.5–1.5px depending on device pixel ratio.
+
+Opacity should be subtle:
+
+approximately 0.15–0.35.
+
+Use a very subtle:
+
+cyan / blue / white
+
+appearance.
+
+Optionally add a tiny amount of RGB separation around the line.
+
+Do NOT make the finger outlines bright neon.
+
+Do NOT make the hands look like skeleton tracking demos.
+
+========================================================
+IMPORTANT VISUAL REQUIREMENT
+========================================================
+
+The finger lines should feel like:
+
+"the digital distortion system is tracing the shape of my fingers."
+
+They should NOT feel like:
+
+"MediaPipe skeleton debug visualization."
+
+Therefore:
+
+DO NOT display landmark dots.
+
+DO NOT display landmark numbers.
+
+DO NOT display circles on every joint.
+
+DO NOT display text.
+
+DO NOT display coordinates.
+
+Only draw smooth connected lines along the finger paths.
+
+========================================================
+SMOOTH FINGER LINES
+========================================================
+
+The finger contour lines must use the SAME smoothing system as the existing hand tracking.
+
+Do NOT draw raw MediaPipe landmarks directly.
+
+Use the already-smoothed landmark positions.
+
+This prevents:
+
+jitter
++
+flickering
++
+shaking lines.
+
+The lines must follow the fingers smoothly.
+
+========================================================
+LINE FADE
+========================================================
+
+When a hand appears:
+
+finger contour lines fade in smoothly.
+
+When a hand disappears:
+
+finger contour lines fade out smoothly.
+
+When a hand closes:
+
+finger contour lines should also fade appropriately.
+
+Do not leave lines frozen on screen.
+
+========================================================
+RELATIONSHIP WITH THE MAIN FRAME
+========================================================
+
+Keep the existing four-point distortion frame exactly as it is.
+
+The new finger contour lines are ADDITIONAL.
+
+The structure should be:
+
+LIVE CAMERA
++
+HAND CONTOUR LINES
++
+EXISTING FOUR-FINGER DISTORTION FRAME
++
+EXISTING DISTORTION EFFECT.
+
+Do NOT replace the current frame.
+
+Do NOT change the current distortion effect.
+
+========================================================
+NO EXTRA UI
+========================================================
+
+Do not add:
+
+buttons
+labels
+text
+FPS
+debug
+coordinates
+hand count
+effect name
+landmark numbers.
+
+The camera experience must remain clean.
+
+========================================================
+PERFORMANCE
+========================================================
+
+Do not create a separate expensive rendering loop.
+
+Use the existing hand tracking/render loop.
+
+Reuse existing smoothed landmark data.
+
+Keep the application at approximately:
+
+30–60 FPS.
+
+========================================================
+FINAL TEST
+========================================================
+
+Test these cases:
+
+1. Move real left hand left.
+   → screen hand moves left.
+
+2. Move real left hand right.
+   → screen hand moves right.
+
+3. Move real right hand left.
+   → screen hand moves left.
+
+4. Move real right hand right.
+   → screen hand moves right.
+
+5. Move fingers.
+   → finger contour lines follow them.
+
+6. Open hand.
+   → finger lines appear smoothly.
+
+7. Close hand.
+   → finger lines disappear smoothly.
+
+8. Move both hands.
+   → existing quadrilateral continues working exactly as before.
+
+9. Existing distortion remains unchanged.
+
+10. No debug skeleton UI appears.
+
+========================================================
+CRITICAL
+========================================================
+
+The current project is ALREADY GOOD.
+
+ONLY PATCH:
+
+A. mirror/orientation correctness
+B. subtle finger contour visualization
+
+Do not rewrite the application.
+
+Do not replace MediaPipe.
+
+Do not replace WebGL.
+
+Do not change the existing distortion shader unless absolutely necessary.
+
+Do not change the existing effect presets.
+
+Do not change the double-tap behavior.
+
+Do not change the closed-hand behavior.
+
+Keep everything that currently works.
+
+Make only these two improvements.
